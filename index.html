@@ -1,0 +1,929 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <title>For You 💖</title>
+  <style>
+    :root{
+      --bg0:#070316;
+      --bg1:#1a0b3b;
+      --pink:#ff5fb7;
+      --pink2:#ff8ad6;
+      --peach:#ffd1ea;
+      --purple:#8b5cff;
+      --mint:#63ffd6;
+      --text:#f6f2ff;
+      --muted:rgba(246,242,255,.7);
+      --glass:rgba(255,255,255,.08);
+      --glass2:rgba(255,255,255,.14);
+      --stroke:rgba(255,255,255,.18);
+      --shadow:rgba(0,0,0,.35);
+      --radius:22px;
+      --ease:cubic-bezier(.2,.9,.2,1);
+    }
+
+    *{box-sizing:border-box}
+    html,body{height:100%}
+    body{
+      margin:0;
+      font-family: ui-sans-serif, system-ui, -apple-system, Segoe UI, Roboto, Helvetica, Arial, "Apple Color Emoji","Segoe UI Emoji";
+      color:var(--text);
+      background: radial-gradient(1400px 900px at 15% 10%, rgba(139,92,255,.35), transparent 55%),
+                  radial-gradient(1200px 800px at 90% 20%, rgba(255,95,183,.28), transparent 60%),
+                  radial-gradient(900px 600px at 40% 90%, rgba(99,255,214,.16), transparent 55%),
+                  linear-gradient(180deg, var(--bg0), var(--bg1));
+      overflow-x:hidden;
+    }
+
+    /* Decorative backdrop */
+    .vignette{
+      position:fixed; inset:0; pointer-events:none;
+      background:
+        radial-gradient(1200px 800px at 50% 20%, transparent 40%, rgba(0,0,0,.45) 100%),
+        radial-gradient(800px 600px at 15% 80%, rgba(255,95,183,.08), transparent 55%),
+        radial-gradient(700px 500px at 90% 75%, rgba(139,92,255,.10), transparent 55%);
+      mix-blend-mode: screen;
+      opacity:.95;
+      z-index:1;
+    }
+
+    /* 3D-ish world wrapper */
+    .world{
+      position:relative;
+      min-height:100vh;
+      z-index:2;
+      transform-style:preserve-3d;
+      perspective:1000px;
+    }
+
+    canvas#bg3d{
+      position:fixed;
+      inset:0;
+      width:100vw; height:100vh;
+      z-index:0;
+      pointer-events:none;
+    }
+
+    /* Heart / floating particles */
+    canvas#fx{
+      position:fixed;
+      inset:0;
+      z-index:1;
+      pointer-events:none;
+      mix-blend-mode: screen;
+    }
+
+    /* Top nav */
+    header{
+      position:sticky; top:0;
+      z-index:10;
+      backdrop-filter: blur(10px);
+      background: linear-gradient(180deg, rgba(10,2,25,.62), rgba(10,2,25,.25));
+      border-bottom:1px solid rgba(255,255,255,.08);
+    }
+    .nav{
+      display:flex; align-items:center; justify-content:space-between;
+      padding:14px 18px;
+      max-width:1200px; margin:0 auto;
+      gap:14px;
+    }
+    .brand{
+      display:flex; align-items:center; gap:10px;
+      letter-spacing:.2px;
+    }
+    .logo{
+      width:40px; height:40px; border-radius:14px;
+      background: radial-gradient(circle at 30% 30%, rgba(255,255,255,.35), transparent 55%),
+                  linear-gradient(135deg, rgba(255,95,183,.95), rgba(139,92,255,.95));
+      box-shadow: 0 10px 35px rgba(255,95,183,.25);
+      position:relative;
+      overflow:hidden;
+    }
+    .logo:before{
+      content:""; position:absolute; inset:-40%;
+      background: conic-gradient(from 90deg, rgba(255,255,255,.0), rgba(255,255,255,.28), rgba(255,255,255,0));
+      animation: spin 4.5s linear infinite;
+    }
+    @keyframes spin{to{transform:rotate(360deg)}}
+    .brand h1{
+      font-size:14px; margin:0; font-weight:800;
+    }
+    .brand p{margin:0; font-size:12px; color:var(--muted)}
+
+    .navActions{display:flex; gap:10px; align-items:center; flex-wrap:wrap; justify-content:flex-end}
+
+    .pill{
+      border:1px solid rgba(255,255,255,.14);
+      background: rgba(255,255,255,.06);
+      padding:10px 12px;
+      border-radius:999px;
+      font-weight:700;
+      font-size:12px;
+      color:rgba(255,255,255,.9);
+      box-shadow: 0 12px 35px rgba(0,0,0,.18);
+      transition: transform .35s var(--ease), background .35s var(--ease), border-color .35s var(--ease);
+      cursor:pointer;
+      user-select:none;
+      position:relative;
+      overflow:hidden;
+    }
+    .pill:after{
+      content:"";
+      position:absolute; inset:-2px;
+      background: radial-gradient(120px 70px at var(--mx,50%) var(--my,50%), rgba(255,255,255,.25), transparent 55%);
+      opacity:.0;
+      transition: opacity .25s var(--ease);
+    }
+    .pill:hover{transform: translateY(-2px) rotate(-.4deg); border-color: rgba(255,255,255,.22); background: rgba(255,255,255,.085)}
+    .pill:hover:after{opacity:1}
+
+    /* Main layout */
+    main{
+      max-width:1200px;
+      margin:0 auto;
+      padding:26px 18px 120px;
+    }
+
+    .hero{
+      display:grid;
+      grid-template-columns: 1.2fr .8fr;
+      gap:24px;
+      align-items:stretch;
+      margin-top:10px;
+    }
+    @media (max-width: 980px){.hero{grid-template-columns:1fr;}}
+
+    .card{
+      border-radius:var(--radius);
+      border:1px solid rgba(255,255,255,.12);
+      background: linear-gradient(180deg, rgba(255,255,255,.08), rgba(255,255,255,.04));
+      box-shadow: 0 20px 80px rgba(0,0,0,.28);
+      overflow:hidden;
+      position:relative;
+      transform: translateZ(0);
+    }
+    .card .shine{
+      position:absolute; inset:-2px;
+      background:
+        radial-gradient(600px 250px at 15% 0%, rgba(255,95,183,.18), transparent 55%),
+        radial-gradient(500px 250px at 85% 10%, rgba(139,92,255,.18), transparent 52%);
+      pointer-events:none;
+      opacity:.9;
+    }
+
+    .heroLeft{padding:26px 24px 22px}
+
+    .kicker{
+      display:inline-flex; gap:10px; align-items:center;
+      padding:10px 12px;
+      border-radius:999px;
+      background: rgba(255,255,255,.06);
+      border:1px solid rgba(255,255,255,.12);
+      color:rgba(255,255,255,.9);
+      font-weight:800;
+      font-size:12px;
+      letter-spacing:.25px;
+      margin-bottom:16px;
+      position:relative;
+      overflow:hidden;
+    }
+    .kicker .spark{
+      width:10px; height:10px; border-radius:50%;
+      background: radial-gradient(circle at 30% 30%, rgba(255,255,255,.9), rgba(255,95,183,1));
+      box-shadow: 0 0 20px rgba(255,95,183,.6);
+      animation: pulse 1.4s var(--ease) infinite;
+    }
+    @keyframes pulse{0%,100%{transform:scale(.85); opacity:.85}50%{transform:scale(1.2); opacity:1}}
+
+    .bigTitle{
+      margin:0;
+      font-size:clamp(34px, 4.5vw, 60px);
+      line-height:1.02;
+      font-weight:950;
+      letter-spacing:-.9px;
+      position:relative;
+    }
+    .bigTitle .grad{
+      background: linear-gradient(90deg, var(--pink), var(--purple), var(--mint));
+      -webkit-background-clip:text;
+      background-clip:text;
+      color:transparent;
+      filter: drop-shadow(0 16px 35px rgba(0,0,0,.35));
+    }
+
+    .sub{
+      margin:14px 0 0;
+      max-width:58ch;
+      color:var(--muted);
+      font-weight:650;
+      font-size:14px;
+      line-height:1.7;
+    }
+
+    /* Surprise letters */
+    .lettersRow{
+      margin-top:20px;
+      display:flex;
+      flex-wrap:wrap;
+      gap:10px;
+      align-items:center;
+    }
+    .letter{
+      width:44px; height:56px;
+      border-radius:16px;
+      display:flex; align-items:center; justify-content:center;
+      font-weight:1000;
+      font-size:26px;
+      background: linear-gradient(180deg, rgba(255,255,255,.14), rgba(255,255,255,.05));
+      border:1px solid rgba(255,255,255,.16);
+      box-shadow: 0 20px 60px rgba(0,0,0,.25);
+      position:relative;
+      transform-style:preserve-3d;
+      animation: floaty 5.8s var(--ease) infinite;
+    }
+    .letter:nth-child(2){animation-duration:6.2s;}
+    .letter:nth-child(3){animation-duration:5.2s;}
+    .letter:nth-child(4){animation-duration:6.8s;}
+    .letter:nth-child(5){animation-duration:5.6s;}
+    .letter:nth-child(6){animation-duration:7.1s;}
+    @keyframes floaty{
+      0%,100%{transform: translateY(0) rotateX(0deg) rotateY(0deg)}
+      50%{transform: translateY(-10px) rotateX(10deg) rotateY(-8deg)}
+    }
+
+    /* Infinite-ish micro buttons */
+    .buttonField{
+      margin-top:18px;
+      display:grid;
+      grid-template-columns: repeat(10, minmax(0, 1fr));
+      gap:10px;
+      padding:14px;
+      border-radius:18px;
+      border:1px dashed rgba(255,255,255,.14);
+      background: rgba(0,0,0,.08);
+      position:relative;
+      overflow:hidden;
+    }
+    .buttonField:before{
+      content:"";
+      position:absolute; inset:-1px;
+      background: radial-gradient(700px 240px at var(--mx,50%) var(--my,0%), rgba(255,95,183,.18), transparent 60%);
+      opacity:.6;
+      pointer-events:none;
+    }
+
+    .microBtn{
+      height:30px;
+      border-radius:10px;
+      border:1px solid rgba(255,255,255,.12);
+      background: rgba(255,255,255,.06);
+      color:rgba(255,255,255,.88);
+      font-size:12px;
+      font-weight:900;
+      display:flex; align-items:center; justify-content:center;
+      cursor:pointer;
+      position:relative;
+      overflow:hidden;
+      transform: translateZ(0);
+      transition: transform .18s var(--ease), background .25s var(--ease), border-color .25s var(--ease);
+    }
+    .microBtn:after{
+      content:"";
+      position:absolute; inset:-2px;
+      background: radial-gradient(70px 40px at var(--bx,50%) var(--by,50%), rgba(255,255,255,.25), transparent 55%);
+      opacity:0;
+      transition:opacity .2s var(--ease);
+    }
+    .microBtn:hover{
+      transform: translateY(-2px) scale(1.02) rotate(-.5deg);
+      border-color: rgba(255,255,255,.22);
+      background: rgba(255,255,255,.09);
+    }
+    .microBtn:hover:after{opacity:1}
+
+    .heroRight{padding:18px}
+    .sideStack{
+      display:flex;
+      flex-direction:column;
+      gap:14px;
+      height:100%;
+    }
+    .sideBlock{
+      padding:16px;
+      border-radius:18px;
+      border:1px solid rgba(255,255,255,.12);
+      background: rgba(255,255,255,.05);
+      position:relative;
+      overflow:hidden;
+    }
+    .sideBlock:before{
+      content:"";
+      position:absolute; inset:-2px;
+      background: radial-gradient(250px 100px at 15% 10%, rgba(99,255,214,.16), transparent 55%),
+                  radial-gradient(240px 100px at 90% 0%, rgba(255,95,183,.16), transparent 55%);
+      pointer-events:none;
+    }
+
+    .sideTitle{margin:0; font-weight:1000; font-size:14px; letter-spacing:.2px; position:relative}
+    .sideText{margin:8px 0 0; color:var(--muted); font-weight:650; font-size:13px; line-height:1.6; position:relative}
+
+    .ctaRow{display:flex; gap:10px; flex-wrap:wrap; margin-top:14px; position:relative}
+
+    .cta{
+      border-radius:16px;
+      padding:12px 14px;
+      border:1px solid rgba(255,255,255,.16);
+      background: rgba(255,255,255,.06);
+      font-weight:1000;
+      cursor:pointer;
+      transition: transform .35s var(--ease), background .35s var(--ease), border-color .35s var(--ease);
+      user-select:none;
+      position:relative;
+      overflow:hidden;
+    }
+    .cta strong{font-size:13px}
+    .cta small{display:block; margin-top:2px; font-weight:800; color:var(--muted); font-size:11px}
+    .cta.primary{
+      background: linear-gradient(135deg, rgba(255,95,183,.95), rgba(139,92,255,.85));
+      border-color: rgba(255,255,255,.25);
+      box-shadow: 0 20px 70px rgba(255,95,183,.25);
+    }
+    .cta:hover{transform: translateY(-3px) scale(1.01) rotate(-.3deg)}
+
+    /* Letter reveal panel */
+    .reveal{
+      margin-top:18px;
+      padding:18px;
+      border-radius:18px;
+      border:1px solid rgba(255,255,255,.12);
+      background: rgba(0,0,0,.14);
+      overflow:hidden;
+      position:relative;
+    }
+    .reveal:before{
+      content:"";
+      position:absolute; inset:-2px;
+      background: radial-gradient(700px 260px at 30% 0%, rgba(255,95,183,.22), transparent 60%);
+      opacity:.9;
+      pointer-events:none;
+    }
+    .revealTop{display:flex; align-items:center; justify-content:space-between; gap:10px; position:relative}
+    .reveal h2{margin:0; font-size:16px; font-weight:1100; letter-spacing:.2px}
+    .badge{
+      font-size:12px; font-weight:1000;
+      padding:8px 10px;
+      border-radius:999px;
+      border:1px solid rgba(255,255,255,.16);
+      background: rgba(255,255,255,.06);
+      color:rgba(255,255,255,.92);
+      user-select:none;
+    }
+    .letterText{
+      margin:12px 0 0;
+      color:rgba(255,255,255,.88);
+      font-weight:720;
+      line-height:1.85;
+      font-size:14px;
+      position:relative;
+      min-height:120px;
+    }
+    .letterText .cursor{
+      display:inline-block;
+      width:10px; height:18px;
+      background: rgba(255,255,255,.8);
+      transform: translateY(3px);
+      margin-left:4px;
+      border-radius:3px;
+      animation: blink 1s steps(2) infinite;
+    }
+    @keyframes blink{50%{opacity:0}}
+
+    /* Sections */
+    .grid2{
+      margin-top:22px;
+      display:grid;
+      grid-template-columns: 1fr 1fr;
+      gap:18px;
+    }
+    @media (max-width: 980px){.grid2{grid-template-columns:1fr;}}
+
+    .section{
+      padding:18px;
+      border-radius:var(--radius);
+      border:1px solid rgba(255,255,255,.12);
+      background: rgba(255,255,255,.045);
+      position:relative;
+      overflow:hidden;
+    }
+    .section:before{
+      content:"";
+      position:absolute; inset:-2px;
+      background:
+        radial-gradient(600px 250px at 10% 0%, rgba(139,92,255,.20), transparent 60%),
+        radial-gradient(420px 200px at 100% 20%, rgba(255,95,183,.18), transparent 55%);
+      pointer-events:none;
+      opacity:.75;
+    }
+
+    .section h3{margin:0; font-weight:1100; font-size:16px; position:relative}
+    .section p{margin:10px 0 0; color:var(--muted); font-weight:650; line-height:1.7; font-size:13.5px; position:relative}
+
+    /* Footer */
+    footer{
+      margin-top:34px;
+      padding:18px;
+      border-top:1px solid rgba(255,255,255,.10);
+      color:rgba(255,255,255,.6);
+      text-align:center;
+      font-weight:750;
+      letter-spacing:.2px;
+    }
+
+    /* Reduced motion */
+    @media (prefers-reduced-motion: reduce){
+      *{animation:none !important; transition:none !important; scroll-behavior:auto !important}
+    }
+  </style>
+</head>
+<body>
+  <canvas id="bg3d"></canvas>
+  <canvas id="fx"></canvas>
+  <div class="vignette"></div>
+
+  <div class="world" id="world">
+    <header>
+      <div class="nav">
+        <div class="brand">
+          <div class="logo" aria-hidden="true"></div>
+          <div>
+            <h1>Love Universe</h1>
+            <p>cute • smooth • 3D • lots of tiny buttons</p>
+          </div>
+        </div>
+        <div class="navActions">
+          <div class="pill" data-scroll="letter">💌 Surprise</div>
+          <div class="pill" data-scroll="gallery">✨ Tiny Joys</div>
+          <div class="pill" data-scroll="planets">🪐 3D Particles</div>
+        </div>
+      </div>
+    </header>
+
+    <main>
+      <section class="hero">
+        <div class="card heroLeft" id="top">
+          <div class="shine" aria-hidden="true"></div>
+          <div class="kicker"><span class="spark" aria-hidden="true"></span>Every click adds sparkle</div>
+
+          <h2 class="bigTitle">
+            <span class="grad" id="heroText">Hi Love 💖</span>
+          </h2>
+          <p class="sub">
+            This is a big, cute, smooth “love website” built with pure HTML + CSS + JS.
+            It includes 3D-looking particles, floating hearts, and a field of tiny buttons that react to your mouse.
+          </p>
+
+          <div class="lettersRow" aria-label="Surprise love letters">
+            <div class="letter">A</div>
+            <div class="letter">N</div>
+            <div class="letter">U</div>
+            <div class="letter">S</div>
+            <div class="letter">H</div>
+            <div class="letter">K</div>
+            <div class="letter">A</div>
+            <div class="letter">💗</div>
+          </div>
+
+
+          <div class="buttonField" id="buttonField" aria-label="Million-ish micro buttons">
+            <!-- Filled by JS -->
+          </div>
+
+          <div class="reveal" id="letter">
+            <div class="revealTop">
+              <h2>Secret message</h2>
+              <div class="badge" id="badge">Tap buttons for more magic ✨</div>
+            </div>
+            <div class="letterText" id="letterText"></div>
+          </div>
+
+          <div class="grid2" id="gallery">
+            <div class="section">
+              <h3>Cute animations</h3>
+              <p>
+                Hover & click anywhere and the world responds: sparkle glow, particle bursts, and smooth gradients.
+                (If you prefer calm mode, your browser reduced-motion setting is respected.)
+              </p>
+            </div>
+            <div class="section">
+              <h3>Professional vibes</h3>
+              <p>
+                Glass cards, consistent typography, and performance-friendly rendering.
+                The “3D” effect is done with perspective transforms + canvas depth.
+              </p>
+            </div>
+          </div>
+        </div>
+
+        <aside class="card heroRight">
+          <div class="sideStack">
+            <div class="sideBlock" id="planets">
+              <h3 class="sideTitle">3D Particles + Depth</h3>
+              <p class="sideText">
+                Move your mouse—watch the galaxy rotate. Click to spawn heart bursts.
+              </p>
+              <div class="ctaRow">
+                <div class="cta primary" id="btnReveal"><strong>Open the love</strong><small>typewriter surprise</small></div>
+                <div class="cta" id="btnConfetti"><strong>Make it sparkle</strong><small>button burst</small></div>
+              </div>
+            </div>
+
+            <div class="sideBlock">
+              <h3 class="sideTitle">Micro-button stats</h3>
+              <p class="sideText">
+                Clicks: <span id="clickCount" style="font-weight:1000;color:rgba(255,255,255,.95)">0</span><br/>
+                Sparkles: <span id="sparkCount" style="font-weight:1000;color:rgba(255,255,255,.95)">0</span>
+              </p>
+            </div>
+
+            <div class="sideBlock">
+              <h3 class="sideTitle">Change the name</h3>
+              <p class="sideText">
+                Edit <b>YOUR GIRL NAME</b> in the JS section (near the top). The big title + message update automatically.
+              </p>
+            </div>
+          </div>
+        </aside>
+      </section>
+
+      <footer>
+        Made with 💗 for your girlfriend. Keep clicking—this universe keeps improving.
+      </footer>
+    </main>
+  </div>
+
+  <script>
+    // =============================
+    // Cute 3D-ish Love Website
+    // =============================
+
+    const GIRL_NAME = "Anushka"; // girl name
+
+
+    const $ = (sel) => document.querySelector(sel);
+
+    // Update hero text + maybe message
+    document.getElementById('heroText').textContent = `Hi ${GIRL_NAME} 💖`;
+
+    // ---------- smooth mouse parallax ----------
+    const world = document.getElementById('world');
+    let targetRotX = 0, targetRotY = 0;
+    let rotX = 0, rotY = 0;
+
+    function onPointerMove(e){
+      const x = (e.clientX / window.innerWidth) * 2 - 1;
+      const y = (e.clientY / window.innerHeight) * 2 - 1;
+      targetRotY = x * 9;
+      targetRotX = -y * 7;
+    }
+    window.addEventListener('pointermove', onPointerMove, {passive:true});
+
+    function animateParallax(){
+      rotX += (targetRotX - rotX) * 0.06;
+      rotY += (targetRotY - rotY) * 0.06;
+      world.style.transform = `perspective(1100px) rotateX(${rotX}deg) rotateY(${rotY}deg)`;
+      requestAnimationFrame(animateParallax);
+    }
+    animateParallax();
+
+    // ---------- Micro button field (lots of buttons) ----------
+    const field = document.getElementById('buttonField');
+    const LETTERS = ['✨','💗','🌸','💫','🥺','🎀','🫶','💞','🍓','🦋'];
+
+    const BUTTON_COUNT = 120; // looks like “millions” locally without killing performance
+    const microButtons = [];
+
+    for(let i=0;i<BUTTON_COUNT;i++){
+      const btn = document.createElement('button');
+      btn.className = 'microBtn';
+      btn.type = 'button';
+      btn.textContent = LETTERS[i % LETTERS.length];
+      btn.setAttribute('aria-label', `cute button ${i+1}`);
+
+      btn.addEventListener('pointermove', (ev)=>{
+        const r = btn.getBoundingClientRect();
+        const bx = ((ev.clientX - r.left)/r.width)*100;
+        const by = ((ev.clientY - r.top)/r.height)*100;
+        btn.style.setProperty('--bx', bx+'%');
+        btn.style.setProperty('--by', by+'%');
+      });
+
+      btn.addEventListener('click', (ev)=>{
+        sparkleAt(ev.clientX, ev.clientY, 10 + (i%7));
+        state.clicks++;
+        state.sparkles += 1;
+        $('#clickCount').textContent = state.clicks;
+        $('#sparkCount').textContent = state.sparkles;
+        pulseLetter(i);
+        maybeTypeMore();
+      });
+
+      microButtons.push(btn);
+      field.appendChild(btn);
+    }
+
+    field.addEventListener('pointermove', (ev)=>{
+      const r = field.getBoundingClientRect();
+      const mx = ((ev.clientX - r.left)/r.width)*100;
+      const my = ((ev.clientY - r.top)/r.height)*100;
+      field.style.setProperty('--mx', mx+'%');
+      field.style.setProperty('--my', my+'%');
+    });
+
+    // ---------- Typewriter surprise ----------
+    const letterText = document.getElementById('letterText');
+    const badge = document.getElementById('badge');
+
+    const fullMessages = [
+      `Dear ${GIRL_NAME},\n\nYou make my days softer. Every time I see you, my brain goes “wow” in slow motion.\n\nI love you—always. 💖`,
+      `PS: Your smile is my favorite animation.\n\nKeep being you. I’m proud of you. 🎀`,
+      `Another PS: If love was a universe… I’d build it around you. 🌌🫶`
+    ];
+
+    let typeIndex = 0;
+    let charIndex = 0;
+    let typing = false;
+    let extraTriggered = false;
+
+    function startTyping(idx){
+      if(typing) return;
+      typing = true;
+      typeIndex = idx;
+      charIndex = 0;
+      extraTriggered = false;
+      letterText.innerHTML = '';
+      badge.textContent = 'Typing your secret...';
+
+      const cursor = document.createElement('span');
+      cursor.className = 'cursor';
+
+      const msg = fullMessages[idx];
+
+      const step = () => {
+        const slice = msg.slice(0, charIndex);
+        // preserve newlines
+        letterText.innerHTML = slice
+          .replaceAll('\n','<br/>');
+        letterText.appendChild(cursor);
+        charIndex++;
+
+        if(charIndex <= msg.length){
+          setTimeout(step, 12 + Math.random()*18);
+        } else {
+          typing = false;
+          badge.textContent = 'Done ✨ (click micro buttons for more sparkle)';
+        }
+      };
+
+      step();
+    }
+
+    $('#btnReveal').addEventListener('click', ()=>{
+      const next = (typeIndex+1) % fullMessages.length;
+      startTyping(next);
+    });
+
+    $('#btnConfetti').addEventListener('click', (ev)=>{
+      sparkleAt(window.innerWidth*0.5, window.innerHeight*0.35, 45);
+      sparkleAt(window.innerWidth*0.65, window.innerHeight*0.60, 35);
+      sparkleAt(window.innerWidth*0.35, window.innerHeight*0.60, 35);
+      state.sparkles += 10;
+      $('#sparkCount').textContent = state.sparkles;
+    });
+
+    function maybeTypeMore(){
+      if(extraTriggered) return;
+      if(state.clicks % 9 === 0){
+        extraTriggered = true;
+        const next = (typeIndex+1) % fullMessages.length;
+        startTyping(next);
+      }
+    }
+
+    // Start with first message after a short delay
+    setTimeout(()=>startTyping(0), 650);
+
+    // ---------- Heart pulse on letters ----------
+    const letterDivs = Array.from(document.querySelectorAll('.letter'));
+    function pulseLetter(i){
+      const idx = i % letterDivs.length;
+      const el = letterDivs[idx];
+      el.style.transition = 'transform .18s var(--ease)';
+      el.style.transform = 'translateY(-14px) rotateX(14deg) rotateY(-10deg) scale(1.08)';
+      setTimeout(()=>{
+        el.style.transform = '';
+      }, 220);
+    }
+
+    // ---------- Canvas 3D particles ----------
+    const canvas = document.getElementById('bg3d');
+    const ctx = canvas.getContext('2d', { alpha: true });
+
+    const fxCanvas = document.getElementById('fx');
+    const fctx = fxCanvas.getContext('2d', { alpha: true });
+
+    let W=0,H=0, DPR=1;
+    function resize(){
+      DPR = Math.min(2, window.devicePixelRatio || 1);
+      W = window.innerWidth; H = window.innerHeight;
+      canvas.width = Math.floor(W*DPR);
+      canvas.height = Math.floor(H*DPR);
+      canvas.style.width = W+'px';
+      canvas.style.height = H+'px';
+      fxCanvas.width = Math.floor(W*DPR);
+      fxCanvas.height = Math.floor(H*DPR);
+      fxCanvas.style.width = W+'px';
+      fxCanvas.style.height = H+'px';
+    }
+    window.addEventListener('resize', resize);
+    resize();
+
+    const rand = (a,b)=>a+Math.random()*(b-a);
+
+    // 3D galaxy points
+    const POINTS = 1400;
+    const depth = 900;
+    const points = Array.from({length:POINTS}, ()=>{
+      // polar-ish distribution
+      const r = Math.pow(Math.random(), 0.45) * 520;
+      const theta = Math.random()*Math.PI*2;
+      const y = rand(-220, 220);
+      const x = Math.cos(theta)*r;
+      const z = Math.sin(theta)*r;
+      const size = rand(0.6, 2.2);
+      const hue = [320, 275, 165][Math.floor(Math.random()*3)] + rand(-18, 18);
+      return {x,y,z,size,hue, tw:Math.random()*Math.PI*2};
+    });
+
+    let mouseX=0.5, mouseY=0.5;
+    window.addEventListener('pointermove', (e)=>{
+      mouseX = e.clientX / window.innerWidth;
+      mouseY = e.clientY / window.innerHeight;
+    }, {passive:true});
+
+    // Heart burst particles (2D)
+    const bursts = [];
+    function sparkleAt(x,y,count=20){
+      const mx = x / window.innerWidth;
+      const my = y / window.innerHeight;
+      for(let i=0;i<count;i++){
+        const ang = rand(0, Math.PI*2);
+        const sp = rand(0.8, 6.5);
+        bursts.push({
+          x, y,
+          vx: Math.cos(ang)*sp,
+          vy: Math.sin(ang)*sp - rand(0,1.5),
+          life: rand(24, 54),
+          maxLife: 54,
+          s: rand(1.2, 3.2),
+          hue: [330, 280, 160][Math.floor(Math.random()*3)],
+          mx, my
+        });
+      }
+    }
+
+    function drawHeart(x,y,s,rot,alpha,hue){
+      // small heart path
+      fctx.save();
+      fctx.translate(x,y);
+      fctx.rotate(rot);
+      fctx.globalAlpha = alpha;
+      fctx.fillStyle = `hsla(${hue}, 100%, 72%, ${alpha})`;
+      fctx.beginPath();
+      const k = s;
+      fctx.moveTo(0, k*2.2);
+      fctx.bezierCurveTo(k*2.2, k*1.6, k*2.6, -k*0.6, 0, -k*0.9);
+      fctx.bezierCurveTo(-k*2.6, -k*0.6, -k*2.2, k*1.6, 0, k*2.2);
+      fctx.closePath();
+      fctx.fill();
+      fctx.restore();
+    }
+
+    const state = { clicks:0, sparkles:0 };
+
+    // Click to spawn burst
+    window.addEventListener('click', (e)=>{
+      sparkleAt(e.clientX, e.clientY, 18);
+    });
+
+    function animate(t){
+      requestAnimationFrame(animate);
+      ctx.setTransform(DPR,0,0,DPR,0,0);
+      fctx.setTransform(DPR,0,0,DPR,0,0);
+
+      // Clear
+      ctx.clearRect(0,0,W,H);
+      fctx.clearRect(0,0,W,H);
+
+      // Galaxy rotate
+      const time = t*0.00025;
+      const rotY = (mouseX-0.5)*0.9 + time;
+      const rotX = (mouseY-0.5)*0.6 + Math.sin(time*0.7)*0.15;
+
+      // Background glow
+      ctx.globalCompositeOperation = 'lighter';
+      ctx.fillStyle = 'rgba(255,95,183,0.03)';
+      ctx.fillRect(0,0,W,H);
+
+      // Project 3D to 2D
+      for(const p of points){
+        // rotate around Y
+        let x = p.x;
+        let z = p.z;
+        const cy = Math.cos(rotY), sy = Math.sin(rotY);
+        const x1 = x*cy - z*sy;
+        const z1 = x*sy + z*cy;
+
+        // rotate around X
+        let y = p.y;
+        const cx = Math.cos(rotX), sx = Math.sin(rotX);
+        const y1 = y*cx - z1*sx;
+        const z2 = y*sx + z1*cx;
+
+        const dz = (z2 + depth);
+        const scale = depth / Math.max(40, dz);
+
+        const sx2 = W/2 + x1*scale + Math.sin(p.tw + time*2.2)*2.2;
+        const sy2 = H/2 + y1*scale + Math.cos(p.tw + time*1.7)*2.0;
+
+        const alpha = Math.max(0, Math.min(1, (scale-0.1)*1.2));
+        const size = p.size*scale;
+
+        // draw
+        ctx.beginPath();
+        ctx.fillStyle = `hsla(${p.hue}, 100%, 70%, ${alpha*0.95})`;
+        ctx.arc(sx2, sy2, size, 0, Math.PI*2);
+        ctx.fill();
+      }
+
+      // Burst particles draw
+      fctx.globalCompositeOperation = 'lighter';
+      for(let i=bursts.length-1;i>=0;i--){
+        const b = bursts[i];
+        b.life--;
+        const a = Math.max(0, b.life / b.maxLife);
+        const drag = 0.985;
+        b.vx *= drag;
+        b.vy *= drag;
+        b.x += b.vx;
+        b.y += b.vy;
+        b.vy += 0.02; // gravity-ish
+
+        const rot = (b.vx*0.2) + b.mx*0.6;
+        drawHeart(b.x, b.y, b.s*0.7, rot, a, b.hue);
+
+        // streak sparkle
+        fctx.strokeStyle = `hsla(${b.hue}, 100%, 80%, ${a*0.55})`;
+        fctx.lineWidth = Math.max(1, b.s*0.35);
+        fctx.beginPath();
+        fctx.moveTo(b.x, b.y);
+        fctx.lineTo(b.x - b.vx*1.2, b.y - b.vy*1.2);
+        fctx.stroke();
+
+        if(b.life <= 0) bursts.splice(i,1);
+      }
+
+      ctx.globalCompositeOperation = 'source-over';
+      // tiny UI spark: pulse badge
+      if(Math.random() < 0.008){
+        badge.style.transform = `translateY(-1px)`;
+        setTimeout(()=>badge.style.transform='', 90);
+      }
+    }
+
+    requestAnimationFrame(animate);
+
+    // ---------- Smooth scrolling buttons ----------
+    document.querySelectorAll('[data-scroll]').forEach(el=>{
+      el.addEventListener('click', ()=>{
+        const id = el.getAttribute('data-scroll');
+        const node = document.getElementById(id);
+        if(node) node.scrollIntoView({behavior:'smooth', block:'start'});
+      });
+    });
+
+    // ---------- Mouse glow on pills ----------
+    document.querySelectorAll('.pill').forEach(p=>{
+      p.addEventListener('pointermove', (ev)=>{
+        const r = p.getBoundingClientRect();
+        const mx = ((ev.clientX - r.left)/r.width)*100;
+        const my = ((ev.clientY - r.top)/r.height)*100;
+        p.style.setProperty('--mx', mx+'%');
+        p.style.setProperty('--my', my+'%');
+      });
+    });
+
+  </script>
+</body>
+</html>
+
